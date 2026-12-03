@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Shield } from "lucide-react";
 import { GRAD } from "@/lib/tokens";
 import { useAdminMode } from "@/hooks/useAdminMode";
+import { type Corner, cornerFromPoint, parseSavedCorner } from "@/lib/adminShieldPosition";
 
 const MARGIN = 14;
 const STORAGE_KEY = "admin-shield-pos";
@@ -15,31 +16,30 @@ export default function DraggableAdminShield() {
   const ref = useRef<HTMLDivElement>(null);
   const dragOffset = useRef({ x: 0, y: 0 });
   const didDrag = useRef(false);
+  // At rest the shield is pinned to a corner with CSS (right/bottom etc.), so
+  // it stays on screen at every window size. Pixel coordinates are only used
+  // while a drag is in progress.
+  const [corner, setCorner] = useState<Corner | null>(null);
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
   const [dragging, setDragging] = useState(false);
 
-  // Initialise position from storage or default to bottom-right
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        setPos(JSON.parse(saved));
-        return;
-      }
-    } catch {}
-    setPos({ x: window.innerWidth - 56 - MARGIN, y: window.innerHeight - 56 - MARGIN });
+    let raw: string | null = null;
+    try { raw = localStorage.getItem(STORAGE_KEY); } catch {}
+    const c = parseSavedCorner(raw, window.innerWidth, window.innerHeight);
+    setCorner(c);
+    // Rewrite old pixel-format values once so they never need converting again.
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(c)); } catch {}
   }, []);
 
   const snapToCorner = useCallback((rawX: number, rawY: number) => {
     const el = ref.current;
-    const w = el ? el.offsetWidth : 44;
-    const h = el ? el.offsetHeight : 44;
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    return {
-      x: rawX + w / 2 < vw / 2 ? MARGIN : vw - w - MARGIN,
-      y: rawY + h / 2 < vh / 2 ? MARGIN : vh - h - MARGIN,
-    };
+    const c = cornerFromPoint(
+      rawX, rawY, el ? el.offsetWidth : 44, el ? el.offsetHeight : 44, window.innerWidth, window.innerHeight,
+    );
+    setCorner(c);
+    setPos(null);
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(c)); } catch {}
   }, []);
 
   // ── Mouse ────────────────────────────────────────────────────────────────
@@ -48,6 +48,7 @@ export default function DraggableAdminShield() {
     didDrag.current = false;
     const rect = ref.current!.getBoundingClientRect();
     dragOffset.current = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    setPos({ x: rect.left, y: rect.top });
     setDragging(true);
   };
 
@@ -58,12 +59,7 @@ export default function DraggableAdminShield() {
       setPos({ x: e.clientX - dragOffset.current.x, y: e.clientY - dragOffset.current.y });
     };
     const onUp = (e: MouseEvent) => {
-      const snapped = snapToCorner(
-        e.clientX - dragOffset.current.x,
-        e.clientY - dragOffset.current.y,
-      );
-      setPos(snapped);
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(snapped));
+      snapToCorner(e.clientX - dragOffset.current.x, e.clientY - dragOffset.current.y);
       setDragging(false);
     };
     window.addEventListener("mousemove", onMove);
@@ -80,6 +76,7 @@ export default function DraggableAdminShield() {
     const t = e.touches[0];
     const rect = ref.current!.getBoundingClientRect();
     dragOffset.current = { x: t.clientX - rect.left, y: t.clientY - rect.top };
+    setPos({ x: rect.left, y: rect.top });
     setDragging(true);
   };
 
@@ -93,12 +90,7 @@ export default function DraggableAdminShield() {
     };
     const onEnd = (e: TouchEvent) => {
       const t = e.changedTouches[0];
-      const snapped = snapToCorner(
-        t.clientX - dragOffset.current.x,
-        t.clientY - dragOffset.current.y,
-      );
-      setPos(snapped);
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(snapped));
+      snapToCorner(t.clientX - dragOffset.current.x, t.clientY - dragOffset.current.y);
       if (!didDrag.current) router.push("/admin");
       setDragging(false);
     };
@@ -110,7 +102,11 @@ export default function DraggableAdminShield() {
     };
   }, [dragging, snapToCorner]);
 
-  if (!isAdmin || pos === null) return null;
+  if (!isAdmin || corner === null) return null;
+
+  const placement: React.CSSProperties = dragging && pos
+    ? { left: pos.x, top: pos.y }
+    : { [corner.h]: MARGIN, [corner.v]: MARGIN };
 
   return (
     <div
@@ -120,11 +116,9 @@ export default function DraggableAdminShield() {
       onClick={() => { if (!didDrag.current) router.push("/admin"); }}
       className="fixed z-[9999] w-11 h-11 rounded-2xl flex items-center justify-center shadow-lg select-none"
       style={{
-        left: pos.x,
-        top: pos.y,
+        ...placement,
         background: GRAD,
         cursor: dragging ? "grabbing" : "grab",
-        transition: dragging ? "none" : "left 0.22s cubic-bezier(.4,0,.2,1), top 0.22s cubic-bezier(.4,0,.2,1)",
         touchAction: "none",
       }}
       title="Admin Panel"
