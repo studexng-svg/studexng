@@ -169,18 +169,6 @@ export default function HomePageClient({ initialVendors, initialListings, initia
     const t = setInterval(() => setHeroSlideIndex(i => (i + 1) % heroSlideImages.length), 5000);
     return () => clearInterval(t);
   }, [heroSlideImages.length]);
-  // Real width/height ratio of each uploaded slide, measured when it loads. The
-  // hero takes the tallest slide's shape, so every slide fills the box edge to
-  // edge without its top/bottom being cut, and the height doesn't jump between
-  // slides. (If the text ever needs more room than that shape gives, the box
-  // grows to fit the text: CSS aspect-ratio never clips content.)
-  const [heroRatios, setHeroRatios] = useState<Record<string, number>>({});
-  const loadedHeroRatios = heroSlideImages.map(src => heroRatios[src]).filter((r): r is number => !!r);
-  const heroAspect = loadedHeroRatios.length ? Math.min(...loadedHeroRatios) : null;
-  const onHeroSlideLoad = (src: string) => (e: React.SyntheticEvent<HTMLImageElement>) => {
-    const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
-    if (w > 0 && h > 0) setHeroRatios(prev => (prev[src] === w / h ? prev : { ...prev, [src]: w / h }));
-  };
   const heroFallbackImage = "https://images.unsplash.com/photo-1664992960082-0ea299a9c53e?w=1600&q=80";
   const heroBackgroundImage = heroSlideImages[heroSlideIndex] || heroFallbackImage;
 
@@ -1067,8 +1055,7 @@ export default function HomePageClient({ initialVendors, initialListings, initia
 
           {/* ── HERO ── */}
           <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}
-            className="relative rounded-2xl overflow-hidden flex flex-col justify-center"
-            style={heroAspect ? { aspectRatio: String(heroAspect) } : undefined}>
+            className="relative rounded-2xl overflow-hidden">
 
             {/* Background — admin-uploaded slideshow (HeroSlide) when any slides exist,
                 cross-fading every 5s; falls back to a fixed photo otherwise. Shown at
@@ -1076,11 +1063,8 @@ export default function HomePageClient({ initialVendors, initialListings, initia
                 teal/purple) so the white text stays legible against whatever photo is
                 underneath. */}
             {heroSlideImages.length > 0 ? (
-              // The box takes the slide's own shape (heroAspect above), so
-              // object-cover here fills the whole hero without cutting the
-              // image's top or bottom.
               heroSlideImages.map((src, i) => (
-                <img key={src + i} src={src} alt="" onLoad={onHeroSlideLoad(src)}
+                <img key={src + i} src={src} alt=""
                   className="absolute inset-0 w-full h-full object-cover transition-opacity duration-1000"
                   style={{ opacity: i === heroSlideIndex ? 1 : 0 }}
                 />
@@ -1088,9 +1072,7 @@ export default function HomePageClient({ initialVendors, initialListings, initia
             ) : (
               <img src={heroFallbackImage} alt="" className="absolute inset-0 w-full h-full object-cover" />
             )}
-            <div className="absolute inset-0" style={{ background: heroSlideImages.length > 0
-              ? "linear-gradient(90deg, rgba(0,0,0,0.6) 0%, rgba(0,0,0,0.3) 40%, rgba(0,0,0,0) 70%)"
-              : "linear-gradient(90deg, rgba(0,0,0,0.65) 0%, rgba(0,0,0,0.4) 55%, rgba(0,0,0,0.15) 100%)" }} />
+            <div className="absolute inset-0" style={{ background: "linear-gradient(90deg, rgba(0,0,0,0.65) 0%, rgba(0,0,0,0.4) 55%, rgba(0,0,0,0.15) 100%)" }} />
 
             {/* Fluid clamp()-based sizing below instead of fixed Tailwind breakpoints —
                 the composition (side-by-side text + image, same elements, same order)
