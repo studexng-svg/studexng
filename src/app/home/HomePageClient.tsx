@@ -1063,11 +1063,17 @@ export default function HomePageClient({ initialVendors, initialListings, initia
                 teal/purple) so the white text stays legible against whatever photo is
                 underneath. */}
             {heroSlideImages.length > 0 ? (
+              // Admin uploads come in any shape, and the hero is a wide, short
+              // box, so object-cover cropped their top and bottom. Each slide is
+              // now shown whole (object-contain, right-aligned so it sits clear
+              // of the headline) over a blurred, enlarged copy of itself that
+              // fills the rest of the box: no cropping, no letterbox bars.
               heroSlideImages.map((src, i) => (
-                <img key={src + i} src={src} alt=""
-                  className="absolute inset-0 w-full h-full object-cover transition-opacity duration-1000"
-                  style={{ opacity: i === heroSlideIndex ? 1 : 0 }}
-                />
+                <div key={src + i} className="absolute inset-0 transition-opacity duration-1000"
+                  style={{ opacity: i === heroSlideIndex ? 1 : 0 }} aria-hidden="true">
+                  <img src={src} alt="" className="absolute inset-0 w-full h-full object-cover scale-110 blur-2xl brightness-75" />
+                  <img src={src} alt="" className="absolute inset-0 w-full h-full object-contain object-right" />
+                </div>
               ))
             ) : (
               <img src={heroFallbackImage} alt="" className="absolute inset-0 w-full h-full object-cover" />
