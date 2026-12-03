@@ -7,7 +7,7 @@ import { useAuth } from "@/lib/authStore";
 import { useCart } from "@/lib/cartStore";
 import { useNavProgress, isLoading } from "@/lib/navProgressStore";
 import { GRAD, TEAL } from "@/lib/tokens";
-import SantaHat from "@/components/seasonal/SantaHat";
+import LogoSeasonAccent from "@/components/seasonal/LogoSeasonAccent";
 
 interface TopNavProps {
   showBack?: boolean;
@@ -45,7 +45,7 @@ export default function TopNav({ showBack = false, backHref, activeNav }: TopNav
             <div className={`w-9 h-9 rounded-xl overflow-hidden border border-stone-100 shadow-sm flex items-center justify-center p-1 bg-white ${navLoading ? "animate-breathe" : ""}`}>
               <img src="/images/logo-1.jpg" alt="StudEx" loading="lazy" className="w-full h-full object-contain" />
             </div>
-            <SantaHat />
+            <LogoSeasonAccent />
           </span>
           <span className="font-black text-lg text-stone-900 hidden sm:block" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
             Stud<span className="text-transparent bg-clip-text" style={{ backgroundImage: GRAD }}>Ex</span>

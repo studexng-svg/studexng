@@ -7,11 +7,11 @@ import { formatOpensAt, formatNextOpening, opensLabel } from "./formatTime.ts";
 const SAT_2PM = new Date("2024-01-06T14:00:00+01:00");
 
 test("Saturday visitor to a Mon-Fri store sees Monday", () => {
-  assert.equal(formatNextOpening("2024-01-08T09:00:00+01:00", SAT_2PM), "Mon 9:00 AM");
+  assert.equal(formatNextOpening("2024-01-08T09:00:00+01:00", SAT_2PM), "Mon, 9:00 AM");
 });
 
 test("opening tomorrow says tomorrow", () => {
-  assert.equal(formatNextOpening("2024-01-07T09:00:00+01:00", SAT_2PM), "tomorrow 9:00 AM");
+  assert.equal(formatNextOpening("2024-01-07T09:00:00+01:00", SAT_2PM), "tomorrow, 9:00 AM");
 });
 
 test("opening later today shows just the time", () => {
@@ -22,7 +22,7 @@ test("opening later today shows just the time", () => {
 test("day boundary uses Lagos time, not UTC", () => {
   // 23:30 Lagos Saturday == 22:30 UTC Saturday; Sunday 00:30 Lagos is tomorrow.
   const sat2330 = new Date("2024-01-06T23:30:00+01:00");
-  assert.equal(formatNextOpening("2024-01-07T00:30:00+01:00", sat2330), "tomorrow 12:30 AM");
+  assert.equal(formatNextOpening("2024-01-07T00:30:00+01:00", sat2330), "tomorrow, 12:30 AM");
   // 00:30 Lagos Sunday is still Saturday in UTC; opening 09:00 Sunday is "today".
   const sun0030 = new Date("2024-01-07T00:30:00+01:00");
   assert.equal(formatNextOpening("2024-01-07T09:00:00+01:00", sun0030), "9:00 AM");
@@ -36,11 +36,11 @@ test("past or invalid timestamps return null", () => {
 });
 
 test("PM times format correctly", () => {
-  assert.equal(formatNextOpening("2024-01-09T17:00:00+01:00", SAT_2PM), "Tue 5:00 PM");
+  assert.equal(formatNextOpening("2024-01-09T17:00:00+01:00", SAT_2PM), "Tue, 5:00 PM");
 });
 
 test("opensLabel prefers next opening, falls back to opening time", () => {
-  assert.equal(opensLabel("2024-01-08T09:00:00+01:00", "09:00", SAT_2PM), "Mon 9:00 AM");
+  assert.equal(opensLabel("2024-01-08T09:00:00+01:00", "09:00", SAT_2PM), "Mon, 9:00 AM");
   assert.equal(opensLabel(null, "09:00", SAT_2PM), "9:00 AM");
   assert.equal(opensLabel("2020-01-01T09:00:00+01:00", "13:15", SAT_2PM), "1:15 PM");
   assert.equal(opensLabel(null, null, SAT_2PM), null);

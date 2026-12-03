@@ -23,7 +23,7 @@ import { GRAD, GRAD_TEXT, TEAL, PURPLE } from "@/lib/tokens";
 import VendorOfMonthModal from "@/components/VendorOfMonthModal";
 import ScrollableRow from "@/components/ScrollableRow";
 import { opensLabel } from "@/lib/formatTime";
-import SantaHat from "@/components/seasonal/SantaHat";
+import LogoSeasonAccent from "@/components/seasonal/LogoSeasonAccent";
 import { useScrollRestoration } from "@/hooks/useScrollRestoration";
 import WhatsAppGroupModal from "@/components/WhatsAppGroupModal";
 
@@ -54,6 +54,17 @@ interface Vendor {
   // ISO datetime of the next opening while closed (services.availability.
   // next_vendor_opening) -> "Opens Mon 9:00 AM" instead of a bare time.
   next_opening_at?: string | null;
+}
+
+// Top-right status chip on vendor/store cards. One quiet, single-line pill:
+// "Closed" (red dot) replaces "Online" (green dot) so the two never contradict.
+function StatusChip({ closed = false, small = false }: { closed?: boolean; small?: boolean }) {
+  return (
+    <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5 bg-white/95 backdrop-blur-sm px-2 py-0.5 rounded-full shadow-sm">
+      <span className={`w-1.5 h-1.5 rounded-full ${closed ? "bg-red-500" : "bg-green-400"}`} />
+      <span className={`${small ? "text-[10px]" : "text-xs"} font-semibold text-stone-700`}>{closed ? "Closed" : "Online"}</span>
+    </div>
+  );
 }
 
 interface Category {
@@ -747,7 +758,8 @@ export default function HomePageClient({ initialVendors, initialListings, initia
     // Store vs Vendor is a routing distinction only (same underlying data) —
     // is_menu_vendor decides which of the two URL patterns this card links to.
     const profileHref = vendor.is_menu_vendor ? `/store/${vendor.username}` : `/vendor/${vendor.username}`;
-    const opensAt = opensLabel(vendor.next_opening_at, vendor.opening_time);
+    const isClosed = vendor.is_open_now === false;
+    const opensAt = isClosed ? opensLabel(vendor.next_opening_at, vendor.opening_time) : null;
 
     // Store variant is a genuinely different card shape (landscape photo,
     // store-style subtitle, item count) — not a recolored product/profile card.
@@ -766,12 +778,13 @@ export default function HomePageClient({ initialVendors, initialListings, initia
                 : <div className="absolute inset-0 flex items-center justify-center" style={{ background: `linear-gradient(135deg, ${PURPLE} 0%, #5b21b6 100%)` }}><Store className="w-10 h-10 text-white/80" /></div>
               }
               <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
+              {/* Closed stores sit back visually: a light scrim, not a loud banner. */}
+              {isClosed && <div className="absolute inset-0 bg-black/35" />}
 
-              {vendor.is_online && (
-                <div className="absolute top-2.5 right-2.5 flex items-center gap-1 bg-white/90 px-2 py-0.5 rounded-full shadow-sm">
-                  <div className="w-1.5 h-1.5 rounded-full bg-green-400" />
-                  <span className="text-[10px] font-semibold text-stone-700">Online</span>
-                </div>
+              {isClosed ? (
+                <StatusChip closed small />
+              ) : vendor.is_online && (
+                <StatusChip small />
               )}
               {vendor.vendor_badge && vendor.vendor_badge !== "none" && (
                 <span className={`absolute top-2.5 left-2.5 text-[10px] font-bold px-2 py-0.5 rounded-full ${BADGE_STYLES[vendor.vendor_badge]}`}>
@@ -780,12 +793,12 @@ export default function HomePageClient({ initialVendors, initialListings, initia
               )}
 
               <div className="absolute bottom-0 left-0 right-0 p-3">
-                {vendor.is_open_now === false && (
-                  <span className="inline-block text-[9px] font-bold text-white bg-red-500/90 px-1.5 py-0.5 rounded-full mb-1 tracking-wide">
-                    {opensAt ? `CLOSED · OPENS ${opensAt.toUpperCase()}` : "CLOSED"}
-                  </span>
-                )}
                 <p className="font-bold text-white text-sm truncate">{vendor.business_name || vendor.username}</p>
+                {isClosed && opensAt && (
+                  <p className="text-[11px] text-amber-200 mt-0.5 truncate flex items-center gap-1">
+                    <Clock className="w-3 h-3 flex-shrink-0" /> Opens {opensAt}
+                  </p>
+                )}
                 <p className="text-white/70 text-xs mt-0.5 truncate flex items-center gap-1">
                   <Store className="w-3 h-3 flex-shrink-0" />
                   Store{vendor.hostel ? ` · ${vendor.hostel}` : ""}
@@ -816,19 +829,8 @@ export default function HomePageClient({ initialVendors, initialListings, initia
                 ? <img src={displaySrc} alt={vendor.business_name || vendor.username} className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
                 : <div className="absolute inset-0 flex items-center justify-center text-white text-3xl font-black" style={{ background: TEAL }}>{initials}</div>
               }
-              {vendor.is_online && (
-                <div className="absolute top-2.5 right-2.5 flex items-center gap-1 bg-white/90 px-2 py-0.5 rounded-full shadow-sm">
-                  <div className="w-1.5 h-1.5 rounded-full bg-green-400" />
-                  <span className="text-xs font-semibold text-stone-700">Online</span>
-                </div>
-              )}
-              {vendor.is_open_now === false && (
-                <div className="absolute top-2.5 left-2.5">
-                  <span className="text-xs font-bold text-white bg-red-500/90 px-2 py-0.5 rounded-full shadow-sm">
-                    {opensAt ? `Closed · Opens ${opensAt}` : "Closed"}
-                  </span>
-                </div>
-              )}
+              {isClosed && <div className="absolute inset-0 bg-black/30" />}
+              {isClosed ? <StatusChip closed /> : vendor.is_online && <StatusChip />}
               {vendor.vendor_badge && vendor.vendor_badge !== "none" && (
                 <div className="absolute bottom-2.5 left-2.5">
                   <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${BADGE_STYLES[vendor.vendor_badge]}`}>{BADGE_LABELS[vendor.vendor_badge]}</span>
@@ -853,6 +855,11 @@ export default function HomePageClient({ initialVendors, initialListings, initia
                 )}
                 <span className="text-xs text-stone-400">{vendor.total_listings} listings</span>
               </div>
+              {isClosed && opensAt && (
+                <p className="text-xs text-amber-700 mt-1.5 flex items-center gap-1 truncate">
+                  <Clock className="w-3 h-3 flex-shrink-0" /> Opens {opensAt}
+                </p>
+              )}
             </div>
           </div>
         </Link>
@@ -933,7 +940,7 @@ export default function HomePageClient({ initialVendors, initialListings, initia
                 <div className={`w-9 h-9 rounded-xl overflow-hidden border border-stone-100 shadow-sm flex items-center justify-center p-1 bg-white ${navLoading ? "animate-breathe" : ""}`}>
                   <img src="/images/logo-1.jpg" alt="StudEx" loading="lazy" className="w-full h-full object-contain" />
                 </div>
-                <SantaHat />
+                <LogoSeasonAccent />
               </span>
               <span className="font-black text-lg text-stone-900 hidden sm:block" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
                 Stud<span className="text-transparent bg-clip-text" style={{ backgroundImage: GRAD }}>Ex</span>

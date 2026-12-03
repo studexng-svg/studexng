@@ -26,7 +26,7 @@ class FCMTokenAdmin(admin.ModelAdmin):
 
 @admin.register(PlatformSettings)
 class PlatformSettingsAdmin(admin.ModelAdmin):
-    list_display = ['__str__', 'grok_notifications_enabled', 'christmas_theme_enabled', 'updated_at']
+    list_display = ['__str__', 'grok_notifications_enabled', 'christmas_theme_enabled', 'easter_theme_enabled', 'updated_at']
     readonly_fields = ['updated_at']
 
     def has_add_permission(self, request):

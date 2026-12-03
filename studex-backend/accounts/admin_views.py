@@ -3341,14 +3341,16 @@ class AdminAIChatHistoryView(APIView):
 class AdminPlatformSettingsView(APIView):
     """
     GET   /api/admin/platform-settings/
-          -> { grok_notifications_enabled: bool, christmas_theme_enabled: bool }
+          -> { grok_notifications_enabled, christmas_theme_enabled, easter_theme_enabled }
     PATCH /api/admin/platform-settings/
           body: any subset of those keys, each a boolean. Keys not sent are
           left untouched, so the AI-broadcast toggle (admin/messages) and the
-          Christmas toggle (admin dashboard) never overwrite each other.
+          season toggles (admin dashboard) never overwrite each other.
+          Seasons are exclusive: switching one season on switches the others off.
     """
     permission_classes = [IsAdminUser]
-    TOGGLES = ('grok_notifications_enabled', 'christmas_theme_enabled')
+    SEASONS = ('christmas_theme_enabled', 'easter_theme_enabled')
+    TOGGLES = ('grok_notifications_enabled', *SEASONS)
 
     def _payload(self, obj):
         return {k: getattr(obj, k) for k in self.TOGGLES}
@@ -3365,6 +3367,13 @@ class AdminPlatformSettingsView(APIView):
         for key, value in updates.items():
             if not isinstance(value, bool):
                 return Response({'error': f'{key} must be a boolean'}, status=400)
+        turned_on = [k for k in self.SEASONS if updates.get(k) is True]
+        if len(turned_on) > 1:
+            return Response({'error': 'Only one season theme can be on at a time.'}, status=400)
+        if turned_on:
+            for other in self.SEASONS:
+                if other != turned_on[0]:
+                    updates[other] = False
         settings_obj = PlatformSettings.get()
         for key, value in updates.items():
             setattr(settings_obj, key, value)

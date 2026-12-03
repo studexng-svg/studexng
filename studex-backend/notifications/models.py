@@ -79,6 +79,12 @@ class PlatformSettings(models.Model):
         help_text="Festive storefront: Santa hat on the logo, gentle snowfall and a season's "
                   "greetings ribbon. Off by default; switch on/off from the admin dashboard.",
     )
+    easter_theme_enabled = models.BooleanField(
+        default=False,
+        help_text="Easter storefront: bunny ears on the logo, drifting spring petals and an "
+                  "Easter greetings ribbon. Only one season can be on; enabling it turns "
+                  "Christmas off.",
+    )
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -109,7 +115,10 @@ class PlatformSettings(models.Model):
         data = cache.get(cls.SITE_CONFIG_CACHE_KEY)
         if data is None:
             obj = cls.get()
-            data = {'christmas_theme_enabled': obj.christmas_theme_enabled}
+            data = {
+                'christmas_theme_enabled': obj.christmas_theme_enabled,
+                'easter_theme_enabled': obj.easter_theme_enabled,
+            }
             cache.set(cls.SITE_CONFIG_CACHE_KEY, data, 300)
         return data
 

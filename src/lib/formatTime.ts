@@ -29,8 +29,8 @@ function lagosDayNumber(d: Date): number {
  * Backend next_opening_at (ISO, services.availability.next_vendor_opening) ->
  * the part after "Opens":
  *   later today        -> "9:00 AM"
- *   tomorrow           -> "tomorrow 9:00 AM"
- *   within the week    -> "Mon 9:00 AM"
+ *   tomorrow           -> "tomorrow, 9:00 AM"
+ *   within the week    -> "Mon, 9:00 AM"
  * Returns null for missing/invalid input or a time already in the past (a stale
  * cached response), so callers fall back to the plain opening time.
  */
@@ -45,9 +45,9 @@ export function formatNextOpening(iso?: string | null, now: Date = new Date()): 
 
   const dayDiff = lagosDayNumber(at) - lagosDayNumber(now);
   if (dayDiff <= 0) return time;
-  if (dayDiff === 1) return `tomorrow ${time}`;
+  if (dayDiff === 1) return `tomorrow, ${time}`;
   const weekday = new Intl.DateTimeFormat("en-US", { timeZone: STORE_TZ, weekday: "short" }).format(at);
-  return `${weekday} ${time}`;
+  return `${weekday}, ${time}`;
 }
 
 /** One call for every "Closed" badge: precise next opening, else the plain opening time. */

@@ -13,7 +13,7 @@ import AdminTopBar from "@/components/layout/AdminTopBar";
 import CenteredLoader from "@/components/CenteredLoader";
 import { api } from "@/lib/api";
 import { SERIF } from "@/lib/tokens";
-import ChristmasThemeCard from "@/components/admin/ChristmasThemeCard";
+import SeasonalThemeCard from "@/components/admin/SeasonalThemeCard";
 
 interface DashStats {
   users: {
@@ -118,7 +118,7 @@ export default function AdminDashboard() {
         </div>
 
         {/* Seasonal storefront switch */}
-        <ChristmasThemeCard />
+        <SeasonalThemeCard />
 
         {loading ? (
           <CenteredLoader fullScreen={false} />

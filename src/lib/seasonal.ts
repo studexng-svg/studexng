@@ -1,5 +1,5 @@
 // src/lib/seasonal.ts
-// Storefront seasonal switches set by admins (Christmas theme). One fetch per
+// Storefront seasonal switches set by admins (Christmas, Easter). One fetch per
 // page load, shared by every component, mirrored to localStorage so a returning
 // visitor sees the theme on first paint instead of after the request lands.
 import { create } from "zustand";
@@ -7,11 +7,10 @@ import { BASE_URL } from "@/lib/api";
 
 const STORAGE_KEY = "studex:site-config";
 
-export interface SiteConfig {
-  christmas_theme_enabled: boolean;
-}
+import { type SiteConfig, type Season, seasonFromConfig } from "@/lib/season";
+export type { SiteConfig, Season };
 
-const DEFAULTS: SiteConfig = { christmas_theme_enabled: false };
+const DEFAULTS: SiteConfig = { christmas_theme_enabled: false, easter_theme_enabled: false };
 
 function readCached(): SiteConfig {
   if (typeof window === "undefined") return DEFAULTS;
@@ -48,15 +47,20 @@ export const useSiteConfig = create<SiteConfigState>((setState, getState) => ({
       .finally(() => { inflight = null; });
     return inflight;
   },
-  // Also used by the admin toggle so the change is visible without a reload.
+  // Also used by the admin switches so a change is visible without a reload.
   set: (patch) => {
-    const next = { christmas_theme_enabled: getState().christmas_theme_enabled, ...patch };
+    const s = getState();
+    const next: SiteConfig = {
+      christmas_theme_enabled: s.christmas_theme_enabled,
+      easter_theme_enabled: s.easter_theme_enabled,
+      ...patch,
+    };
     setState(next);
     try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch { /* private mode */ }
   },
 }));
 
-/** True while the admin has the Christmas theme switched on. */
-export function useChristmas(): boolean {
-  return useSiteConfig(s => s.christmas_theme_enabled);
+/** The season the admin has switched on, or null. */
+export function useSeason(): Season | null {
+  return useSiteConfig(s => seasonFromConfig(s));
 }
