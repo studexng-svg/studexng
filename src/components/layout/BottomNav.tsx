@@ -8,6 +8,7 @@ import { Home, Grid3x3, ShoppingCart, ClipboardList, User } from "lucide-react";
 import Image from "next/image";
 import { useCart } from "@/lib/cartStore";
 import { TEAL } from "@/lib/tokens";
+import SantaHat from "@/components/seasonal/SantaHat";
 
 const navItems = [
   { href: "/home",          icon: Home,          label: "Home"   },
@@ -118,6 +119,7 @@ export default function BottomNav() {
         }}
       >
         <Image src="/images/logo-1.jpg" alt="StudEx" width={48} height={48} className="w-10 h-10 rounded-full object-cover" />
+        <SantaHat className="-top-3 -left-1 w-7" />
       </Link>
     </div>
     </>

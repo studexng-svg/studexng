@@ -12,7 +12,7 @@ import CenteredLoader from "@/components/CenteredLoader";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { api } from "@/lib/api";
-import { formatOpensAt } from "@/lib/formatTime";
+import { opensLabel } from "@/lib/formatTime";
 import { GRAD, TEAL, PURPLE } from "@/lib/tokens";
 import { useAdminMode } from "@/hooks/useAdminMode";
 import { useCart } from "@/lib/cartStore";
@@ -171,7 +171,7 @@ export default function VendorProfileClient() {
   // the exact same check checkout runs) — default to open if the field is somehow
   // missing so an older cached response never falsely shows "closed".
   const isOpenNow = vendor.is_open_now !== false;
-  const opensAt   = formatOpensAt(vendor.opening_time);
+  const opensAt   = opensLabel(vendor.next_opening_at, vendor.opening_time);
   const sorted       = [...listings.filter(l => l.is_available), ...listings.filter(l => !l.is_available)];
   const vendorRating = Number(vendor.rating) || 0;
   const totalReviews = Number(vendor.total_reviews) || 0;
@@ -382,8 +382,9 @@ export default function VendorProfileClient() {
             isOwn={!!(user?.id && user.id === vendor.id)}
             catalogLabel={catalogLabel}
             isOpen={isOpenNow}
+            opensAt={opensAt}
             onSelectItem={(item) => setAddonPicker({
-              listing: { id: item.id, title: item.title, price: Number(item.price), image: item.image, description: item.description },
+              listing: { id: item.id, title: item.title, price: Number(item.sale_price ?? item.price), image: item.image, description: item.description },
               groups: item.menu_item?.addon_groups || [],
             })}
           />
@@ -396,7 +397,9 @@ export default function VendorProfileClient() {
               <div className="flex items-center gap-2 bg-red-50 border border-red-200 rounded-2xl px-4 py-3 mb-4">
                 <Clock className="w-4 h-4 text-red-500 flex-shrink-0" />
                 <p className="text-red-700 text-sm font-semibold">
-                  Closed right now — you can browse, but ordering opens back up during business hours.
+                  {opensAt
+                    ? `Closed right now. Opens ${opensAt}. Browse now and order once they open.`
+                    : "Closed right now. You can browse, but ordering opens back up during business hours."}
                 </p>
               </div>
             )}

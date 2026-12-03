@@ -84,6 +84,9 @@ export type RawCartRow = {
   title: string;
   price: string | number;
   effective_price?: string | number;
+  // Menu lines with a store discount: undiscounted unit price incl. add-ons
+  // (cart.serializers.get_original_price). `price` excludes add-ons there.
+  original_price?: string | number | null;
   deal_discount_percent?: number;
   img: string;
   quantity: number;
@@ -102,7 +105,7 @@ export type RawCartRow = {
 // lines for the same listing into one (they share `id` but not `cartItemId`,
 // and the cart page keys rows by `cartItemId ?? id`).
 export function mapCartRow(item: RawCartRow): CartItem {
-  const originalPrice = parseFloat(String(item.price));
+  const originalPrice = parseFloat(String(item.original_price ?? item.price));
   const effectivePrice = item.effective_price != null
     ? parseFloat(String(item.effective_price))
     : originalPrice;

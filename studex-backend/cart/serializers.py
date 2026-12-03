@@ -36,6 +36,7 @@ class CartItemSerializer(serializers.ModelSerializer):
     # credits, no add-on or batch support). Reuses the same capability
     # flags checkout itself already gates on — no new backend concept.
     uses_menu_checkout = serializers.SerializerMethodField()
+    original_price = serializers.SerializerMethodField()
 
     class Meta:
         model = CartItem
@@ -44,8 +45,23 @@ class CartItemSerializer(serializers.ModelSerializer):
             'price', 'effective_price', 'deal_discount_percent',
             'img', 'quantity', 'reserved_at', 'stock_quantity', 'is_single_stock',
             'vendor_id', 'vendor_username', 'addon_signature', 'selected_addons',
-            'uses_menu_checkout',
+            'uses_menu_checkout', 'original_price',
         ]
+
+    def get_original_price(self, obj):
+        # Undiscounted unit price (add-ons included) for the strikethrough;
+        # None when nothing is discounted. Only menu lines need this: their
+        # base `price` excludes add-ons, so it can't serve as the "was" price.
+        if not self.get_uses_menu_checkout(obj) or not (obj.listing.discount_percent or 0) > 0:
+            return None
+        return float(self._menu_price(obj, list(obj.selected_addons.all()), discounted=False))
+
+    def _menu_price(self, obj, selected, discounted):
+        from decimal import Decimal
+        from payments.cart_checkout import menu_unit_price
+        from payments.settlement import get_vendor_type
+        deltas = [Decimal(str(a.price_delta_at_add_time)) * a.quantity for a in selected]
+        return menu_unit_price(obj.listing, deltas, get_vendor_type(obj.listing.vendor), discounted=discounted)
 
     def get_uses_menu_checkout(self, obj):
         from payments.settlement import get_vendor_type
@@ -59,6 +75,11 @@ class CartItemSerializer(serializers.ModelSerializer):
         return bool(obj.listing.track_inventory and (obj.listing.stock_quantity or 0) == 1)
 
     def get_deal_discount_percent(self, obj):
+        # Menu checkout applies only the store's own discount (payments.
+        # cart_checkout.menu_base_payout), never an admin Deal; show the
+        # percentage that will actually be charged.
+        if self.get_uses_menu_checkout(obj):
+            return obj.listing.discount_percent or 0
         try:
             deal = obj.listing.deal
             if deal.is_active:
@@ -84,18 +105,8 @@ class CartItemSerializer(serializers.ModelSerializer):
         # the fact. Deals aren't part of the vendor-scoped menu checkout
         # (Step 3's scope decision), so add-ons take priority here.
         selected = list(obj.selected_addons.all())
-        if selected:
-            from decimal import Decimal
-            from payments.pricing import calculate_final_price
-            from payments.settlement import get_vendor_type
-            listing = obj.listing
-            base = Decimal(str(listing.payout_amount if listing.payout_amount is not None else listing.price))
-            addon_total = sum(
-                (Decimal(str(a.price_delta_at_add_time)) * a.quantity for a in selected), Decimal('0')
-            )
-            combined = max(base + addon_total, Decimal('0'))
-            vendor_type = get_vendor_type(listing.vendor)
-            return float(calculate_final_price(combined, campus=listing.campus, vendor_type=vendor_type))
+        if selected or self.get_uses_menu_checkout(obj):
+            return float(self._menu_price(obj, selected, discounted=True))
         try:
             deal = obj.listing.deal
             if deal.is_active:

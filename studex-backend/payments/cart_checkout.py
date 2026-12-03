@@ -25,8 +25,14 @@ Availability (hidden/moderation/archived/scheduling/inventory) and pricing
 are both re-derived entirely server-side here — never trusted from the
 client or from stale CartItemAddon.price_delta_at_add_time snapshots (FR-5).
 
+Store discounts (Listing.discount_percent, set per dish or store-wide from
+the vendor's Menu page) ARE applied: they come off the dish's base payout in
+_combined_payout_per_unit via payments.pricing.apply_vendor_discount, so the
+vendor funds them and the platform fee shrinks with the smaller base, exactly
+like a marketplace vendor's own discount. Add-ons are never discounted.
+
 Deliberately out of scope for this step (see the Step 3 kickoff decision):
-Deal discounts, the profile-completion bonus, and loyalty credits are all
+admin Deal discounts, the profile-completion bonus, and loyalty credits are all
 single-listing marketplace features with no defined multi-vendor-cart
 behavior yet — this checkout path does not apply them. It also does not
 touch initialize_payment / verify_payment / pay_with_credits, which remain
@@ -38,7 +44,7 @@ from django.utils import timezone
 
 from cart.models import CartItem
 from services.availability import check_menu_item_availability, check_addon_availability
-from payments.pricing import calculate_final_price
+from payments.pricing import calculate_final_price, apply_vendor_discount
 from payments.settlement import get_vendor_type
 
 
@@ -59,10 +65,43 @@ def get_vendor_cart_items(buyer, vendor_id):
     )
 
 
+def menu_base_payout(listing):
+    """
+    The dish's per-unit base payout after the vendor's own discount_percent.
+    The single place menu pricing reads a discount: checkout (price_cart_item),
+    the add-on price preview and the cart all reach it through
+    _combined_payout_per_unit, so what the buyer sees is what they're charged.
+    """
+    pct = listing.discount_percent or 0
+    if pct > 0:
+        discounted_payout, _, discounted_price = apply_vendor_discount(
+            listing.payout_amount, pct, price=listing.price,
+        )
+        # payout_amount=None (pre-backfill listing): every menu-pricing path
+        # already treats `price` as the base in that case; keep doing so, just
+        # discounted.
+        base = discounted_payout if discounted_payout is not None else discounted_price
+    else:
+        base = Decimal(str(listing.payout_amount if listing.payout_amount is not None else listing.price))
+    return max(Decimal(str(base)), Decimal("0"))
+
+
 def _combined_payout_per_unit(listing, addon_deltas):
-    base = Decimal(str(listing.payout_amount if listing.payout_amount is not None else listing.price))
-    total = base + sum(addon_deltas, Decimal("0"))
+    total = menu_base_payout(listing) + sum(addon_deltas, Decimal("0"))
     return max(total, Decimal("0"))
+
+
+def menu_unit_price(listing, addon_deltas, vendor_type, discounted=True):
+    """
+    Buyer-facing per-unit price for a menu line. discounted=False gives the
+    pre-discount figure, for a strikethrough "was" price only.
+    """
+    if discounted:
+        combined = _combined_payout_per_unit(listing, addon_deltas)
+    else:
+        base = Decimal(str(listing.payout_amount if listing.payout_amount is not None else listing.price))
+        combined = max(base + sum(addon_deltas, Decimal("0")), Decimal("0"))
+    return calculate_final_price(combined, campus=listing.campus, vendor_type=vendor_type)
 
 
 def price_cart_item(cart_item, vendor_type):

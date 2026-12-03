@@ -14,6 +14,7 @@ import Image from "next/image";
 import { useAuth } from "@/lib/authStore";
 import { generateStructuredData } from "@/lib/metadata";
 import { GRAD, TEAL, PURPLE } from "@/lib/tokens";
+import SantaHat from "@/components/seasonal/SantaHat";
 
 /* ─── DATA ─────────────────────────────────────────────── */
 const reviews = [
@@ -190,9 +191,12 @@ export default function LandingClient({ initialListings }: { initialListings: an
         <nav className="sticky top-0 z-50 bg-white/90 backdrop-blur border-b border-stone-200">
           <div className="max-w-6xl mx-auto px-5 py-3 flex items-center justify-between">
             <Link href="/" className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-lg overflow-hidden border border-stone-100">
-                <Image src="/images/logo-1.jpg" alt="StudEx" width={32} height={32} className="w-full h-full object-contain" />
-              </div>
+              <span className="relative flex-shrink-0">
+                <div className="w-8 h-8 rounded-lg overflow-hidden border border-stone-100">
+                  <Image src="/images/logo-1.jpg" alt="StudEx" width={32} height={32} className="w-full h-full object-contain" />
+                </div>
+                <SantaHat className="-top-3 -left-2.5 w-[22px]" />
+              </span>
               <span className="font-black text-stone-900" style={JK}>
                 Stud<span style={GRAD_TEXT}>Ex</span>
               </span>

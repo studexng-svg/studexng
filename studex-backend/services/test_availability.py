@@ -14,7 +14,9 @@ from django.test import TestCase
 
 from accounts.models import User
 from services.models import Category, Listing, MenuItem, AddonGroup, Addon
-from services.availability import check_menu_item_availability, check_addon_availability, check_vendor_open
+from services.availability import (
+    check_menu_item_availability, check_addon_availability, check_vendor_open, next_vendor_opening,
+)
 
 
 class PlainListingAvailabilityTests(TestCase):
@@ -280,6 +282,141 @@ class VendorHoursAvailabilityTests(TestCase):
         self.vendor.profile.save(update_fields=['opening_time', 'closing_time'])
         result = check_menu_item_availability(self.listing)
         self.assertEqual(result.reason, 'vendor_hours')
+
+
+class NextVendorOpeningTests(TestCase):
+    """
+    next_vendor_opening: drives the storefront's "Closed · Opens Mon 9:00 AM"
+    label. Ugo's example: a Mon-Fri 9-6 store viewed on Saturday must name
+    Monday, not a bare "Opens 9:00 AM" that reads like later today.
+    2024-01-01 is a Monday, so 2024-01-06 is Saturday, 2024-01-08 next Monday.
+    """
+
+    def setUp(self):
+        self.vendor = User.objects.create_user(username='next_open', email='next_open@pau.edu.ng', password='pass123')
+        self.profile = self.vendor.profile
+
+    def _hours(self, opening, closing, days=None):
+        self.profile.opening_time = opening
+        self.profile.closing_time = closing
+        self.profile.available_days = days or []
+        self.profile.save(update_fields=['opening_time', 'closing_time', 'available_days'])
+
+    def test_no_hours_configured_returns_none(self):
+        self.assertIsNone(next_vendor_opening(self.vendor, now=datetime(2024, 1, 6, 14, 0)))
+
+    def test_open_now_returns_none(self):
+        self._hours(time(9), time(18), ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'])
+        self.assertIsNone(next_vendor_opening(self.vendor, now=datetime(2024, 1, 1, 12, 0)))
+
+    def test_saturday_on_weekday_store_points_to_monday(self):
+        """The exact bug report: Mon-Fri 9-6 store, viewed Saturday afternoon."""
+        self._hours(time(9), time(18), ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'])
+        self.assertEqual(
+            next_vendor_opening(self.vendor, now=datetime(2024, 1, 6, 14, 0)),
+            datetime(2024, 1, 8, 9, 0),
+        )
+
+    def test_friday_evening_skips_whole_weekend(self):
+        self._hours(time(9), time(18), ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'])
+        self.assertEqual(
+            next_vendor_opening(self.vendor, now=datetime(2024, 1, 5, 19, 0)),
+            datetime(2024, 1, 8, 9, 0),
+        )
+
+    def test_weekday_evening_points_to_tomorrow(self):
+        self._hours(time(9), time(18), ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'])
+        self.assertEqual(
+            next_vendor_opening(self.vendor, now=datetime(2024, 1, 1, 20, 0)),
+            datetime(2024, 1, 2, 9, 0),
+        )
+
+    def test_early_morning_points_to_later_today(self):
+        self._hours(time(9), time(18), ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'])
+        self.assertEqual(
+            next_vendor_opening(self.vendor, now=datetime(2024, 1, 2, 7, 30)),
+            datetime(2024, 1, 2, 9, 0),
+        )
+
+    def test_every_day_store_closed_at_night_points_to_tomorrow(self):
+        self._hours(time(9), time(18))
+        self.assertEqual(
+            next_vendor_opening(self.vendor, now=datetime(2024, 1, 6, 22, 0)),
+            datetime(2024, 1, 7, 9, 0),
+        )
+
+    def test_full_day_names_and_mixed_case_are_understood(self):
+        """available_days predates format validation; vendors typed it freely."""
+        self._hours(time(10), time(16), ['monday', 'WEDNESDAY'])
+        self.assertEqual(
+            next_vendor_opening(self.vendor, now=datetime(2024, 1, 1, 17, 0)),  # Mon after close
+            datetime(2024, 1, 3, 10, 0),
+        )
+
+    def test_single_day_store_wraps_a_full_week(self):
+        self._hours(time(9), time(18), ['Mon'])
+        self.assertEqual(
+            next_vendor_opening(self.vendor, now=datetime(2024, 1, 1, 19, 0)),  # Mon after close
+            datetime(2024, 1, 8, 9, 0),
+        )
+
+    def test_overnight_window_opens_at_opening_time(self):
+        self._hours(time(22), time(2))
+        self.assertEqual(
+            next_vendor_opening(self.vendor, now=datetime(2024, 1, 1, 12, 0)),
+            datetime(2024, 1, 1, 22, 0),
+        )
+
+    def test_overnight_window_with_days_matches_gate_exactly(self):
+        """
+        check_vendor_open treats an allowed day as open from 00:00 to the
+        overnight close, so the next opening for a Mon-only 22:00-02:00 store
+        seen on Tuesday is Monday 00:00, which the gate really does accept.
+        """
+        self._hours(time(22), time(2), ['Mon'])
+        nxt = next_vendor_opening(self.vendor, now=datetime(2024, 1, 2, 12, 0))
+        self.assertEqual(nxt, datetime(2024, 1, 8, 0, 0))
+        self.assertTrue(check_vendor_open(self.vendor, now=nxt).available)
+
+    def test_unrecognised_days_returns_none(self):
+        """Garbage day names would never open; no label beats a false promise."""
+        self._hours(time(9), time(18), ['someday'])
+        self.assertIsNone(next_vendor_opening(self.vendor, now=datetime(2024, 1, 1, 12, 0)))
+
+    def test_result_is_always_accepted_by_check_vendor_open(self):
+        """Property check over a full week at 30-minute steps for a weekday store."""
+        from datetime import timedelta
+        self._hours(time(9), time(18), ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'])
+        t = datetime(2024, 1, 1, 0, 0)
+        while t < datetime(2024, 1, 8, 0, 0):
+            nxt = next_vendor_opening(self.vendor, now=t)
+            if check_vendor_open(self.vendor, now=t).available:
+                self.assertIsNone(nxt, t)
+            else:
+                self.assertIsNotNone(nxt, t)
+                self.assertGreater(nxt, t)
+                self.assertTrue(check_vendor_open(self.vendor, now=nxt).available, (t, nxt))
+            t += timedelta(minutes=30)
+
+    def test_timezone_aware_now_returns_aware_lagos_datetime(self):
+        from zoneinfo import ZoneInfo
+        lagos = ZoneInfo('Africa/Lagos')
+        self._hours(time(9), time(18), ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'])
+        nxt = next_vendor_opening(self.vendor, now=datetime(2024, 1, 6, 14, 0, tzinfo=lagos))
+        self.assertEqual(nxt, datetime(2024, 1, 8, 9, 0, tzinfo=lagos))
+        self.assertEqual(nxt.isoformat(), '2024-01-08T09:00:00+01:00')
+
+    @patch('services.availability.timezone.localtime')
+    def test_serializers_expose_next_opening_at(self, mock_localtime):
+        from zoneinfo import ZoneInfo
+        from accounts.serializers import VendorListSerializer
+        from services.serializers import ListingVendorSerializer
+        mock_localtime.return_value = datetime(2024, 1, 6, 14, 0, tzinfo=ZoneInfo('Africa/Lagos'))
+        self._hours(time(9), time(18), ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'])
+        for ser in (VendorListSerializer, ListingVendorSerializer):
+            data = ser(self.vendor).data
+            self.assertFalse(data['is_open_now'], ser.__name__)
+            self.assertEqual(data['next_opening_at'], '2024-01-08T09:00:00+01:00', ser.__name__)
 
 
 class AddonAvailabilityTests(TestCase):

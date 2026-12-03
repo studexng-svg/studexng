@@ -5,7 +5,7 @@ import {
   Users, Package, DollarSign, Store, FileText, Tag, TrendingUp,
   ChevronRight, AlertCircle, CheckCircle,
   CreditCard, Star, AlertTriangle, ArrowUpRight,
-  ShoppingCart, MessageCircle, Send, Bot, RefreshCw, Percent, Banknote,
+  ShoppingCart, MessageCircle, Send, Bot, RefreshCw, Percent, Banknote, Clock,
 } from "lucide-react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -13,6 +13,7 @@ import AdminTopBar from "@/components/layout/AdminTopBar";
 import CenteredLoader from "@/components/CenteredLoader";
 import { api } from "@/lib/api";
 import { SERIF } from "@/lib/tokens";
+import ChristmasThemeCard from "@/components/admin/ChristmasThemeCard";
 
 interface DashStats {
   users: {
@@ -115,6 +116,9 @@ export default function AdminDashboard() {
           <p className="text-teal-600 text-xs tracking-[0.2em] uppercase font-semibold">Overview</p>
           <h2 className="text-xl font-bold text-stone-900 mt-0.5" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>StudEx Platform</h2>
         </div>
+
+        {/* Seasonal storefront switch */}
+        <ChristmasThemeCard />
 
         {loading ? (
           <CenteredLoader fullScreen={false} />

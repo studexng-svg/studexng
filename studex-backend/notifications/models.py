@@ -74,6 +74,11 @@ class PlatformSettings(models.Model):
         default=True,
         help_text="When off, the scheduled Groq AI broadcasts are silently skipped.",
     )
+    christmas_theme_enabled = models.BooleanField(
+        default=False,
+        help_text="Festive storefront: Santa hat on the logo, gentle snowfall and a season's "
+                  "greetings ribbon. Off by default; switch on/off from the admin dashboard.",
+    )
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -88,6 +93,25 @@ class PlatformSettings(models.Model):
     def get(cls):
         obj, _ = cls.objects.get_or_create(pk=1)
         return obj
+
+    # Public, unauthenticated read (every page load asks for it), so it is
+    # cached; save() drops the cache so an admin toggle shows up immediately.
+    SITE_CONFIG_CACHE_KEY = 'public_site_config_v1'
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        from django.core.cache import cache
+        cache.delete(self.SITE_CONFIG_CACHE_KEY)
+
+    @classmethod
+    def public_config(cls) -> dict:
+        from django.core.cache import cache
+        data = cache.get(cls.SITE_CONFIG_CACHE_KEY)
+        if data is None:
+            obj = cls.get()
+            data = {'christmas_theme_enabled': obj.christmas_theme_enabled}
+            cache.set(cls.SITE_CONFIG_CACHE_KEY, data, 300)
+        return data
 
 
 class GrokNotificationLog(models.Model):

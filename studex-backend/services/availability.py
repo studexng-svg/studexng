@@ -94,6 +94,54 @@ def check_vendor_open(vendor, now=None) -> AvailabilityResult:
     return AvailabilityResult(True)
 
 
+def next_vendor_opening(vendor, now=None):
+    """
+    The next moment check_vendor_open will flip from closed to open, or None
+    when that question has no answer: the vendor hasn't configured hours
+    (always open), is open right now, or lists no recognisable day.
+
+    Powers the storefront's "Closed · Opens Mon 9:00 AM" label, so a Saturday
+    visitor to a Mon-Fri store sees Monday, not a bare "Opens 9:00 AM" that
+    reads like later today. Built by probing check_vendor_open itself at
+    each candidate boundary, so the label can never promise an opening that
+    checkout would then reject.
+
+    Candidates, for each of the next 8 days (today plus a full week, enough
+    to reach any weekly schedule): the opening time, and midnight when the
+    window is overnight (22:00-02:00 means an allowed day is also open from
+    00:00 until 02:00, per _in_time_window + the day check above). The
+    earliest candidate after `now` that check_vendor_open accepts wins.
+
+    Returns a datetime with the same tz-awareness as `now`.
+    """
+    from datetime import datetime, time as dt_time, timedelta
+
+    profile = getattr(vendor, 'profile', None)
+    if profile is None or not profile.opening_time or not profile.closing_time:
+        return None
+
+    now = now or timezone.localtime()
+    if check_vendor_open(vendor, now=now).available:
+        return None
+
+    opening = profile.opening_time
+    overnight = opening > profile.closing_time
+    tz = now.tzinfo
+
+    for offset in range(8):
+        day = (now + timedelta(days=offset)).date()
+        boundaries = [dt_time(0, 0), opening] if overnight else [opening]
+        for t in boundaries:
+            candidate = datetime.combine(day, t)
+            if tz is not None:
+                candidate = timezone.make_aware(candidate, tz)
+            if candidate <= now:
+                continue
+            if check_vendor_open(vendor, now=candidate).available:
+                return candidate
+    return None
+
+
 def check_menu_item_availability(listing, quantity=1) -> AvailabilityResult:
     """
     The single entry point for "can this listing be ordered right now, in

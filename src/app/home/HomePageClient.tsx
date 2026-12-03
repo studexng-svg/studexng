@@ -22,7 +22,8 @@ import CenteredLoader from "@/components/CenteredLoader";
 import { GRAD, GRAD_TEXT, TEAL, PURPLE } from "@/lib/tokens";
 import VendorOfMonthModal from "@/components/VendorOfMonthModal";
 import ScrollableRow from "@/components/ScrollableRow";
-import { formatOpensAt } from "@/lib/formatTime";
+import { opensLabel } from "@/lib/formatTime";
+import SantaHat from "@/components/seasonal/SantaHat";
 import { useScrollRestoration } from "@/hooks/useScrollRestoration";
 import WhatsAppGroupModal from "@/components/WhatsAppGroupModal";
 
@@ -50,6 +51,9 @@ interface Vendor {
   // Vendor's configured opening time as "HH:MM" (24h), or null if unset.
   // Shown as "Opens 9:00 AM" alongside the Closed badge.
   opening_time?: string | null;
+  // ISO datetime of the next opening while closed (services.availability.
+  // next_vendor_opening) -> "Opens Mon 9:00 AM" instead of a bare time.
+  next_opening_at?: string | null;
 }
 
 interface Category {
@@ -743,7 +747,7 @@ export default function HomePageClient({ initialVendors, initialListings, initia
     // Store vs Vendor is a routing distinction only (same underlying data) —
     // is_menu_vendor decides which of the two URL patterns this card links to.
     const profileHref = vendor.is_menu_vendor ? `/store/${vendor.username}` : `/vendor/${vendor.username}`;
-    const opensAt = formatOpensAt(vendor.opening_time);
+    const opensAt = opensLabel(vendor.next_opening_at, vendor.opening_time);
 
     // Store variant is a genuinely different card shape (landscape photo,
     // store-style subtitle, item count) — not a recolored product/profile card.
@@ -778,7 +782,7 @@ export default function HomePageClient({ initialVendors, initialListings, initia
               <div className="absolute bottom-0 left-0 right-0 p-3">
                 {vendor.is_open_now === false && (
                   <span className="inline-block text-[9px] font-bold text-white bg-red-500/90 px-1.5 py-0.5 rounded-full mb-1 tracking-wide">
-                    {opensAt ? `CLOSED · OPENS ${opensAt}` : "CLOSED"}
+                    {opensAt ? `CLOSED · OPENS ${opensAt.toUpperCase()}` : "CLOSED"}
                   </span>
                 )}
                 <p className="font-bold text-white text-sm truncate">{vendor.business_name || vendor.username}</p>
@@ -925,9 +929,12 @@ export default function HomePageClient({ initialVendors, initialListings, initia
           <div className="max-w-7xl mx-auto px-4 py-3 flex items-center gap-4">
 
             <Link href="/home" className="flex items-center gap-2 flex-shrink-0">
-              <div className={`w-9 h-9 rounded-xl overflow-hidden border border-stone-100 shadow-sm flex items-center justify-center p-1 bg-white ${navLoading ? "animate-breathe" : ""}`}>
-                <img src="/images/logo-1.jpg" alt="StudEx" loading="lazy" className="w-full h-full object-contain" />
-              </div>
+              <span className="relative flex-shrink-0">
+                <div className={`w-9 h-9 rounded-xl overflow-hidden border border-stone-100 shadow-sm flex items-center justify-center p-1 bg-white ${navLoading ? "animate-breathe" : ""}`}>
+                  <img src="/images/logo-1.jpg" alt="StudEx" loading="lazy" className="w-full h-full object-contain" />
+                </div>
+                <SantaHat />
+              </span>
               <span className="font-black text-lg text-stone-900 hidden sm:block" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
                 Stud<span className="text-transparent bg-clip-text" style={{ backgroundImage: GRAD }}>Ex</span>
               </span>

@@ -653,6 +653,44 @@ class MenuItemViewSet(viewsets.ModelViewSet):
             .prefetch_related('addon_group_links__addon_group__addons')
         )
 
+    @action(detail=False, methods=['get', 'post'], url_path='store-discount')
+    def store_discount(self, request):
+        """
+        GET  /api/services/menu-items/store-discount/
+             -> {discount_percent: int | null (null = dishes differ), item_count}
+        POST /api/services/menu-items/store-discount/  {discount_percent: 0-100}
+             Sets the same discount on every dish this vendor has (0 clears it).
+             Charged at checkout via payments.cart_checkout.menu_base_payout:
+             comes off the vendor's payout, add-ons stay full price. Individual
+             dishes can still be changed afterwards from their edit form.
+        """
+        listings = Listing.objects.filter(vendor=request.user, menu_item__isnull=False)
+
+        if request.method == 'GET':
+            values = set(listings.values_list('discount_percent', flat=True))
+            return Response({
+                'discount_percent': values.pop() if len(values) == 1 else (0 if not values else None),
+                'item_count': listings.count(),
+            })
+
+        raw = request.data.get('discount_percent')
+        if isinstance(raw, bool):
+            raw = None
+        try:
+            pct = int(raw)
+            if str(raw).strip() != str(pct):
+                raise ValueError
+        except (TypeError, ValueError):
+            return Response({'error': 'discount_percent must be a whole number.'}, status=400)
+        if not 0 <= pct <= 100:
+            return Response({'error': 'Discount must be between 0 and 100.'}, status=400)
+
+        campuses = set(listings.values_list('campus', flat=True))
+        updated = listings.update(discount_percent=pct)
+        for campus in campuses:
+            invalidate_listing_cache(campus)
+        return Response({'discount_percent': pct, 'item_count': updated})
+
 
 class AddonGroupViewSet(ReorderMixin, viewsets.ModelViewSet):
     """

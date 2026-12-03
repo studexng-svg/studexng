@@ -12,7 +12,7 @@
 # ─────────────────────────────────────────────────────────────────────────────
 
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
 
@@ -33,6 +33,18 @@ def _serialize_notification(n) -> dict:
 # One call replaces the 6 separate API calls the account page was making.
 # Frontend polls this every 30 seconds.
 # ─────────────────────────────────────────────────────────────────────────────
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def site_config(request):
+    """
+    GET /api/site-config/ (public). Storefront switches the admin controls,
+    e.g. {"christmas_theme_enabled": true}. Read on every page load, so it
+    comes from cache (PlatformSettings.public_config).
+    """
+    from .models import PlatformSettings
+    return Response(PlatformSettings.public_config())
+
 
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])

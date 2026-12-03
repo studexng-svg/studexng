@@ -287,6 +287,10 @@ export const api = {
       fetchWithAuth(u("/api/services/menu-categories/reorder/"), { method: "POST", body: s({ items }) }),
 
     menuItems: () => fetchWithAuth(u("/api/services/menu-items/")),
+    // One discount % across every dish (services.views.MenuItemViewSet.store_discount).
+    storeDiscount: () => fetchWithAuth(u("/api/services/menu-items/store-discount/")),
+    setStoreDiscount: (discount_percent: number) =>
+      fetchWithAuth(u("/api/services/menu-items/store-discount/"), { method: "POST", body: s({ discount_percent }) }),
     createMenuItem: (body: Record<string, unknown>) =>
       fetchWithAuth(u("/api/services/menu-items/"), { method: "POST", body: s(body) }),
     updateMenuItem: (id: number | string, body: Record<string, unknown>) =>

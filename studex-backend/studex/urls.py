@@ -7,6 +7,7 @@ from django.conf import settings
 from django.conf.urls.static import static
 from services.views import WalletBalanceView
 from notifications.admin_api import admin_notifications, mark_notifications_read
+from notifications.views import site_config
 
 
 def maintenance_check(request):
@@ -51,6 +52,7 @@ api_patterns = [
     path('delivery/', include('delivery.urls')),
     path('vendor/', include('customers.urls')),
     path('wallet/balance/', WalletBalanceView.as_view(), name='wallet-balance'),
+    path('site-config/', site_config, name='site-config'),
 
     # Admin notification bell
     path('admin-notifications/', admin_notifications, name='admin-notifications'),

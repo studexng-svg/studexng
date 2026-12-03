@@ -65,12 +65,14 @@ class ListingVendorSerializer(serializers.ModelSerializer):
     profile_picture = serializers.SerializerMethodField()
     is_menu_vendor = serializers.SerializerMethodField()
     is_open_now = serializers.SerializerMethodField()
+    next_opening_at = serializers.SerializerMethodField()
 
     class Meta:
         model = User
         fields = [
             'id', 'username', 'business_name', 'hostel', 'vendor_badge', 'completion_rate',
             'rating', 'total_reviews', 'profile', 'profile_picture', 'is_menu_vendor', 'is_open_now',
+            'next_opening_at',
         ]
 
     def get_is_menu_vendor(self, obj):
@@ -86,6 +88,14 @@ class ListingVendorSerializer(serializers.ModelSerializer):
         # what buying actually does.
         from services.availability import check_vendor_open
         return check_vendor_open(obj).available
+
+    def get_next_opening_at(self, obj):
+        # ISO datetime (Africa/Lagos) of the next opening while closed, else
+        # None. The frontend turns it into "Opens Mon 9:00 AM" / "Opens
+        # tomorrow 9:00 AM" relative to the viewer's clock.
+        from services.availability import next_vendor_opening
+        nxt = next_vendor_opening(obj)
+        return nxt.isoformat() if nxt else None
 
     def get_profile_picture(self, obj):
         try:

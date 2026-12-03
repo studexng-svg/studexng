@@ -588,6 +588,7 @@ class VendorListSerializer(serializers.ModelSerializer):
     opening_time = serializers.SerializerMethodField()
     closing_time = serializers.SerializerMethodField()
     is_open_now = serializers.SerializerMethodField()
+    next_opening_at = serializers.SerializerMethodField()
     is_menu_vendor = serializers.SerializerMethodField()
     has_vendor_type = serializers.SerializerMethodField()
     catalog_label = serializers.SerializerMethodField()
@@ -601,6 +602,7 @@ class VendorListSerializer(serializers.ModelSerializer):
             'bio', 'vendor_badge', 'rating', 'total_reviews',
             'completion_rate', 'total_listings', 'hostel', 'is_online', 'school',
             'completed_order_count', 'available_days', 'opening_time', 'closing_time', 'is_open_now',
+            'next_opening_at',
             'avg_response_minutes', 'is_menu_vendor', 'has_vendor_type',
             'catalog_label', 'catalog_item_label', 'catalog_route_slug',
         ]
@@ -693,6 +695,13 @@ class VendorListSerializer(serializers.ModelSerializer):
         # versa.
         from services.availability import check_vendor_open
         return check_vendor_open(obj).available
+
+    def get_next_opening_at(self, obj):
+        # Same function, same module as get_is_open_now above, so the
+        # "Opens ..." label always names a moment checkout will accept.
+        from services.availability import next_vendor_opening
+        nxt = next_vendor_opening(obj)
+        return nxt.isoformat() if nxt else None
 
     def get_rating(self, obj):
         try:

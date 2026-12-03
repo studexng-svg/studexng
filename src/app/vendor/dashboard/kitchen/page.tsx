@@ -36,12 +36,12 @@ interface MenuItem {
   availability_window_start: string | null; availability_window_end: string | null;
   addon_groups: MenuItemAddonGroupLink[];
 }
-interface Listing { id: number; title: string; price: string; payout_amount?: string | null; is_available: boolean; image?: string | null; }
+interface Listing { id: number; title: string; price: string; payout_amount?: string | null; is_available: boolean; image?: string | null; discount_percent?: number | null; }
 
 const emptyItemForm = { title: "", description: "", price: "", image: null as File | null, imagePreview: null as string | null };
 const emptyCategoryForm = { name: "", display_order: 0, is_active: true };
 const emptyItemDetailsForm = {
-  price: "",
+  price: "", discount: "",
   menu_category: "" as number | "", prep_time_minutes: "", allergens: "", ingredients: "",
   is_seasonal: false, availability_window_start: "", availability_window_end: "",
 };
@@ -172,6 +172,7 @@ export default function VendorMenuPage() {
     const listing = listings.find(l => l.id === item.listing);
     setDetailsForm({
       price: (listing?.payout_amount ?? listing?.price ?? item.listing_price ?? "").toString(),
+      discount: listing?.discount_percent ? String(listing.discount_percent) : "",
       menu_category: item.menu_category ?? "",
       prep_time_minutes: item.prep_time_minutes?.toString() ?? "",
       allergens: (item.allergens || []).join(", "),
@@ -186,6 +187,8 @@ export default function VendorMenuPage() {
   const saveDetails = async () => {
     if (!detailsModal) return;
     if (!detailsForm.price || Number(detailsForm.price) <= 0) { setError("Price must be greater than zero."); return; }
+    const discount = detailsForm.discount.trim() === "" ? 0 : Number(detailsForm.discount);
+    if (!Number.isInteger(discount) || discount < 0 || discount > 100) { setError("Discount must be a whole number from 0 to 100."); return; }
     setSaving(true); setError("");
     try {
       // Price lives on the underlying Listing (payout_amount), not the MenuItem —
@@ -193,6 +196,7 @@ export default function VendorMenuPage() {
       // both writes need to succeed together.
       const priceFd = new FormData();
       priceFd.append("payout_amount", detailsForm.price);
+      priceFd.append("discount_percent", String(discount));
       const [listingRes, itemRes] = await Promise.all([
         api.services.updateListing(detailsModal.listing, priceFd),
         api.services.updateMenuItem(detailsModal.id, {
@@ -415,6 +419,8 @@ export default function VendorMenuPage() {
 
       {error && <div className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-sm text-red-600">{error}</div>}
 
+      {menuItems.length > 0 && <StoreDiscountCard catalogLabel={catalogLabel} onSaved={async (msg) => { flash(msg); await loadAll(); }} />}
+
       {/* ── Menu items ── */}
       {menuItems.length === 0 ? (
         <EmptyState icon={ChefHat} message={`Nothing added yet — tap "Add ${catalogItemLabel}" to create your first one`} />
@@ -433,6 +439,7 @@ export default function VendorMenuPage() {
                     <p className="font-semibold text-stone-900 text-sm truncate">{item.listing_title}</p>
                     <p className="text-xs text-stone-400">
                       ₦{Number(item.listing_price).toLocaleString()}
+                      {(listing?.discount_percent ?? 0) > 0 && <span className="ml-2 text-red-500 font-semibold">-{listing!.discount_percent}%</span>}
                       {item.is_hidden && <span className="ml-2 text-amber-600 font-semibold">Hidden</span>}
                       {item.is_archived && <span className="ml-2 text-stone-500 font-semibold">Archived</span>}
                     </p>
@@ -621,6 +628,10 @@ export default function VendorMenuPage() {
           <Field label="Price (₦)">
             <input type="number" value={detailsForm.price} onChange={e => setDetailsForm(f => ({ ...f, price: e.target.value }))} className={inputCls} placeholder="e.g. 2160" />
           </Field>
+          <Field label="Discount (%, optional)">
+            <input type="number" min="0" max="100" step="1" value={detailsForm.discount} onChange={e => setDetailsForm(f => ({ ...f, discount: e.target.value }))} className={inputCls} placeholder="0 = no discount" />
+            <p className="text-[11px] text-stone-400 mt-1">Comes off your price for this {catalogItemLabel.toLowerCase()}. Add-ons stay full price.</p>
+          </Field>
           <Field label="Category">
             <select value={detailsForm.menu_category} onChange={e => setDetailsForm(f => ({ ...f, menu_category: e.target.value ? Number(e.target.value) : "" }))} className={inputCls}>
               <option value="">Uncategorized</option>
@@ -769,6 +780,83 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
         </div>
         {children}
       </div>
+    </div>
+  );
+}
+
+
+// One discount across every dish ("20% off everything this week"). Writes
+// Listing.discount_percent on all of this vendor's menu items; checkout
+// charges it via payments.cart_checkout.menu_base_payout. Dishes can still be
+// adjusted one by one in their edit form afterwards.
+function StoreDiscountCard({ catalogLabel, onSaved }: { catalogLabel: string; onSaved: (msg: string) => Promise<void> | void }) {
+  const [current, setCurrent] = useState<number | null | undefined>(undefined); // null = dishes differ
+  const [value, setValue] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+
+  const refresh = async () => {
+    try {
+      const r = await api.services.storeDiscount();
+      if (!r.ok) return;
+      const d = await r.json();
+      setCurrent(d.discount_percent);
+      setValue(d.discount_percent ? String(d.discount_percent) : "");
+    } catch { /* card stays in its loading state */ }
+  };
+  useEffect(() => { refresh(); }, []);
+
+  const apply = async (pct: number) => {
+    if (!Number.isInteger(pct) || pct < 0 || pct > 100) { setErr("Enter a whole number from 0 to 100."); return; }
+    setBusy(true); setErr("");
+    try {
+      const r = await api.services.setStoreDiscount(pct);
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { setErr(d.error || "Could not save the discount."); return; }
+      await refresh();
+      await onSaved(pct > 0 ? `${pct}% off applied to ${d.item_count} items` : "Discount removed from all items");
+    } catch { setErr("Network error."); }
+    finally { setBusy(false); }
+  };
+
+  const active = typeof current === "number" && current > 0;
+  const label = catalogLabel.toLowerCase();
+  const status =
+    current === undefined ? "Loading…"
+    : active ? `${current}% off everything on your ${label} is live. Buyers see the sale price.`
+    : current === null ? "Your items have different discounts. Set one % here to apply it to all of them."
+    : `Set one % off for every item on your ${label}. It comes off your price; add-ons stay full price.`;
+
+  return (
+    <div className="bg-white border border-stone-200 rounded-2xl p-4 space-y-3">
+      <div className="flex items-start gap-3">
+        <div className="w-9 h-9 rounded-xl bg-amber-50 flex items-center justify-center flex-shrink-0">
+          <Tag className="w-4 h-4 text-amber-600" />
+        </div>
+        <div className="min-w-0">
+          <p className="font-semibold text-stone-900 text-sm">Store discount</p>
+          <p className="text-xs text-stone-500 mt-0.5">{status}</p>
+        </div>
+      </div>
+      <div className="flex gap-2">
+        <div className="relative flex-1">
+          <input type="number" min="0" max="100" step="1" inputMode="numeric" value={value}
+            onChange={e => setValue(e.target.value)} placeholder="e.g. 10"
+            className="w-full pl-3 pr-8 py-2.5 border border-stone-200 rounded-xl text-sm focus:outline-none focus:border-teal-400" />
+          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 text-sm">%</span>
+        </div>
+        <button onClick={() => apply(value.trim() === "" ? 0 : Number(value))} disabled={busy || current === undefined}
+          className="px-4 py-2.5 rounded-xl text-white text-sm font-semibold disabled:opacity-50 active:scale-95 transition" style={{ background: TEAL }}>
+          {busy ? "Saving…" : "Apply to all"}
+        </button>
+        {(active || current === null) && (
+          <button onClick={() => apply(0)} disabled={busy}
+            className="px-3 py-2.5 rounded-xl bg-stone-100 text-stone-600 text-sm font-semibold disabled:opacity-50">
+            Remove
+          </button>
+        )}
+      </div>
+      {err && <p className="text-xs text-red-600">{err}</p>}
     </div>
   );
 }

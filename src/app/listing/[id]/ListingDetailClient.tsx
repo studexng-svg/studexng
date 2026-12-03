@@ -22,6 +22,7 @@ import ChatWindow from "@/components/ChatWindow";
 import BookingWizard from "@/components/booking/BookingWizard";
 import AddonPickerModal, { AddonGroupData } from "@/components/cart/AddonPickerModal";
 import { useAdminMode } from "@/hooks/useAdminMode";
+import { opensLabel } from "@/lib/formatTime";
 
 interface Review {
   id: number;
@@ -272,6 +273,7 @@ export default function ListingDetailClient({ id, initialListing, initialReviews
   // page and enforced again server-side at checkout — a buyer landing here
   // directly (search, a shared link) must see the same closed state.
   const isVendorOpen  = (listing.vendor as any).is_open_now !== false;
+  const vendorOpensAt = opensLabel((listing.vendor as any).next_opening_at, (listing.vendor as any).profile?.opening_time);
   const badge         = listing.vendor.vendor_badge;
   const rating        = Number(listing.vendor.rating) || 0;
   const totalReviews  = Number(listing.vendor.total_reviews) || 0;
@@ -527,7 +529,7 @@ export default function ListingDetailClient({ id, initialListing, initialReviews
                 <div className="space-y-3 pt-2">
                   {!isVendorOpen ? (
                     <div className="w-full py-4 bg-red-50 border border-red-200 rounded-2xl flex items-center justify-center gap-2 text-red-600 font-semibold">
-                      <Clock className="w-4 h-4" /> {vendorName} is closed right now
+                      <Clock className="w-4 h-4" /> {vendorName} is closed{vendorOpensAt ? ` · Opens ${vendorOpensAt}` : " right now"}
                     </div>
                   ) : listing.is_reserved ? (
                     <div className="w-full py-4 bg-stone-100 border border-stone-200 rounded-2xl flex items-center justify-center gap-2 text-stone-400 font-semibold cursor-not-allowed">
@@ -566,7 +568,7 @@ export default function ListingDetailClient({ id, initialListing, initialReviews
                 <div className="flex gap-3 pt-2">
                   {!isVendorOpen ? (
                     <div className="flex-1 py-4 bg-red-50 border border-red-200 rounded-2xl flex items-center justify-center gap-2 text-red-600 font-semibold">
-                      <Clock className="w-4 h-4" /> {vendorName} is closed right now
+                      <Clock className="w-4 h-4" /> {vendorName} is closed{vendorOpensAt ? ` · Opens ${vendorOpensAt}` : " right now"}
                     </div>
                   ) : (
                     <motion.button whileHover={{ scale:1.02 }} whileTap={{ scale:0.97 }}

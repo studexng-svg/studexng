@@ -3340,25 +3340,36 @@ class AdminAIChatHistoryView(APIView):
 
 class AdminPlatformSettingsView(APIView):
     """
-    GET  /api/admin/platform-settings/ — returns { grok_notifications_enabled: bool }
-    PATCH /api/admin/platform-settings/ — body: { grok_notifications_enabled: bool }
+    GET   /api/admin/platform-settings/
+          -> { grok_notifications_enabled: bool, christmas_theme_enabled: bool }
+    PATCH /api/admin/platform-settings/
+          body: any subset of those keys, each a boolean. Keys not sent are
+          left untouched, so the AI-broadcast toggle (admin/messages) and the
+          Christmas toggle (admin dashboard) never overwrite each other.
     """
     permission_classes = [IsAdminUser]
+    TOGGLES = ('grok_notifications_enabled', 'christmas_theme_enabled')
+
+    def _payload(self, obj):
+        return {k: getattr(obj, k) for k in self.TOGGLES}
 
     def get(self, request):
         from notifications.models import PlatformSettings
-        settings_obj = PlatformSettings.get()
-        return Response({'grok_notifications_enabled': settings_obj.grok_notifications_enabled})
+        return Response(self._payload(PlatformSettings.get()))
 
     def patch(self, request):
         from notifications.models import PlatformSettings
-        enabled = request.data.get('grok_notifications_enabled')
-        if not isinstance(enabled, bool):
-            return Response({'error': 'grok_notifications_enabled must be a boolean'}, status=400)
+        updates = {k: request.data[k] for k in self.TOGGLES if k in request.data}
+        if not updates:
+            return Response({'error': f'Send at least one of: {", ".join(self.TOGGLES)}'}, status=400)
+        for key, value in updates.items():
+            if not isinstance(value, bool):
+                return Response({'error': f'{key} must be a boolean'}, status=400)
         settings_obj = PlatformSettings.get()
-        settings_obj.grok_notifications_enabled = enabled
-        settings_obj.save(update_fields=['grok_notifications_enabled'])
-        return Response({'grok_notifications_enabled': settings_obj.grok_notifications_enabled})
+        for key, value in updates.items():
+            setattr(settings_obj, key, value)
+        settings_obj.save(update_fields=[*updates.keys(), 'updated_at'])
+        return Response(self._payload(settings_obj))
 
 
 class AdminPricingSettingsView(APIView):

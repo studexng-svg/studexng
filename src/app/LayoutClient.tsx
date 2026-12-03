@@ -21,6 +21,7 @@ import DraggableAdminShield from "@/components/admin/DraggableAdminShield";
 import { useHeartbeat } from "@/hooks/useHeartbeat";
 import NavigationProgress from "@/components/NavigationProgress";
 import OfflineBanner from "@/components/OfflineBanner";
+import ChristmasSeason from "@/components/seasonal/ChristmasSeason";
 
 function CartWishlistSync() {
   const { isLoggedIn, accessToken } = useAuth();
@@ -146,6 +147,8 @@ export default function LayoutClient({ children }: { children: React.ReactNode }
         <NotificationProvider>
           <NavigationProgress />
           <CartWishlistSync />
+          {/* Admin-controlled holiday theme; renders nothing when switched off. */}
+          <ChristmasSeason />
           {/* SiteHeader removed — TopNav handles all non-home pages on all screen sizes */}
           <main
             className={

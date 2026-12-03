@@ -4,6 +4,7 @@
 import { Package, Search, ChevronRight } from "lucide-react";
 import { useRouter } from "next/navigation";
 import AdminTopBar from "@/components/layout/AdminTopBar";
+import OrderImage, { orderImageUrl } from "@/components/admin/OrderImage";
 import CenteredLoader from "@/components/CenteredLoader";
 import { useState, useEffect, useRef } from "react";
 import { fetchAllPages, BASE_URL } from "@/lib/api";
@@ -146,6 +147,11 @@ export default function AdminOrders() {
                 className="border-b border-stone-100 last:border-0 p-4 hover:bg-stone-50/50 cursor-pointer transition-colors"
               >
                 <div className="flex items-center justify-between gap-3">
+                  <OrderImage
+                    src={orderImageUrl(order)}
+                    alt={order.listing?.title || order.items?.[0]?.listing_title || `Order #${order.id}`}
+                    size={52}
+                  />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-1">
                       <p className="font-semibold text-stone-900 text-sm truncate">

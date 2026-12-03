@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import AdminTopBar from "@/components/layout/AdminTopBar";
 import { api } from "@/lib/api";
 import { GRAD } from "@/lib/tokens";
+import OrderImage from "@/components/admin/OrderImage";
 
 const STATUS_STYLE: Record<string, string> = {
   pending:                "bg-amber-100 text-amber-700",
@@ -157,6 +158,19 @@ export default function AdminOrderDetail() {
           </span>
         </div>
 
+        {/* What was ordered, as a photo. Multi-item (food/menu) orders show
+            every dish in the itemized list below instead of one hero. */}
+        {order.listing && !(Array.isArray(order.items) && order.items.length > 0) && (
+          <div className="bg-white border border-stone-200 rounded-2xl p-4 shadow-sm flex items-center gap-4">
+            <OrderImage src={order.listing.image} alt={order.listing.title || `Order #${order.id}`} size={96} rounded="rounded-2xl" />
+            <div className="min-w-0">
+              <p className="text-teal-600 text-xs tracking-[0.2em] uppercase font-semibold mb-1">Item Ordered</p>
+              <p className="font-semibold text-stone-900 text-sm">{order.listing.title}</p>
+              {order.listing.image && <p className="text-stone-400 text-xs mt-1">Tap the photo to enlarge</p>}
+            </div>
+          </div>
+        )}
+
         {/* Details */}
         <div className="bg-white border border-stone-200 rounded-2xl p-4 shadow-sm">
           <p className="text-teal-600 text-xs tracking-[0.2em] uppercase font-semibold mb-2">Order Details</p>
@@ -207,10 +221,12 @@ export default function AdminOrderDetail() {
             <div className="space-y-3">
               {order.items.map((item: {
                 id: number; listing_title: string; quantity: number; line_total: string;
+                image?: string | null;
                 status?: string; addons?: { name: string; quantity: number }[];
               }) => (
-                <div key={item.id} className="flex items-start justify-between gap-2 pb-3 border-b border-stone-100 last:border-0 last:pb-0">
-                  <div className="min-w-0">
+                <div key={item.id} className="flex items-start justify-between gap-3 pb-3 border-b border-stone-100 last:border-0 last:pb-0">
+                  <OrderImage src={item.image} alt={item.listing_title} size={56} />
+                  <div className="min-w-0 flex-1">
                     <p className={`font-semibold text-sm ${item.status === "unavailable" ? "text-stone-400 line-through" : "text-stone-900"}`}>
                       {item.quantity}× {item.listing_title}
                     </p>
