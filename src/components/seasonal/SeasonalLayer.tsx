@@ -49,13 +49,14 @@ const SEASONS: Record<Season, SeasonStyle> = {
   },
 };
 
-// Admin and focused flows (auth, checkout, maintenance) stay undecorated.
+// Admin and focused flows (auth, maintenance, rider tools) stay undecorated.
+// Cart and checkout are decorated: the canvas is pointer-events: none and sits
+// below modals, so it never blocks paying (Paystack opens in its own iframe above).
 function isQuietRoute(pathname: string | null): boolean {
   if (!pathname) return true;
   return (
     pathname.startsWith("/admin") ||
     pathname.startsWith("/auth") ||
-    pathname.startsWith("/checkout") ||
     pathname.startsWith("/maintenance") ||
     pathname.startsWith("/rider")
   );
